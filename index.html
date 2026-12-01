@@ -816,14 +816,14 @@ function startShared(db){
     setCats:function(d){return catsDoc.set(d);}
   };
   catsDoc.onSnapshot(function(snap){if(snap.exists){applyCats(snap.data());render();}},function(e){if(e&&e.code==="permission-denied")denied();});
-  // 서버 확인을 기다리는 동안은 돌아가는 동그라미, 10초가 지나도 확인이 안 되면 "업데이트 있음"
+  // 서버 확인을 기다리는 동안은 돌아가는 동그라미, 10초가 지나도 확인이 안 되면 "연결 확인 중"
   var slow=null,syncState="ok";
   function waiting(){
     syncState="wait";setSync("spin");clearTimeout(slow);
     slow=setTimeout(function(){
       syncState="stale";
       if(mode==="loading"){setSync("연결이 늦어지고 있어요");$("emptyText").textContent="목록에 아직 닿지 못했어요. 연결되면 바로 보여 드릴게요.";}
-      else setSync("업데이트 있음");
+      else setSync("연결 확인 중");
     },10000);
   }
   waiting();
