@@ -57,7 +57,10 @@ button{cursor:pointer}
 h1{font-family:var(--display);font-weight:400;font-size:26px;margin:0;letter-spacing:-.01em}
 .titlebar{align-items:center}
 .status{display:flex;align-items:center;gap:8px;min-width:0}
-.sync{font-size:12px;color:var(--muted);white-space:nowrap}
+.sync{font-size:12px;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
 .done-btn{flex:none;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 9px 5px 7px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
 .done-btn.icon-only{padding:5px 7px}
 .search{display:flex;gap:8px;padding-top:12px}
@@ -174,7 +177,7 @@ textarea{resize:vertical;min-height:64px}
     <div class="titlebar">
       <h1>우리집 냉장고</h1>
       <span class="status">
-        <span class="sync" id="sync">불러오는 중…</span>
+        <span class="sync" id="sync" role="status"></span>
         <button type="button" class="done-btn" id="doneBtn" aria-pressed="false" aria-label="다 먹은 것 보기" title="다 먹은 것 보기">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18a9 9 0 0 1-18 0z"/><path d="M9 21h6"/><path d="M9 6.5l2.2 2.2L15.5 4"/></svg>
           <span id="doneCount">0</span>
@@ -471,7 +474,7 @@ function render(){
   var cnt={over:0,m1:0,m3:0};
   shown.forEach(function(i){var s=expStatus(i.exp).s;if(cnt[s]!=null)cnt[s]++;});
   var lg=$("legend");lg.textContent="";
-  [["over","Over"],["m1","~7D"],["m3","~1M"]].forEach(function(p){
+  [["over","Expired"],["m1","Hurry"],["m3","Soon"]].forEach(function(p){
     var s=el("span");s.appendChild(el("i","dot "+p[0]));s.appendChild(document.createTextNode(p[1]+" "));s.appendChild(el("b",null,String(cnt[p[0]])));lg.appendChild(s);
   });
   shown.sort(function(a,b){
@@ -798,6 +801,11 @@ function examples(){
     e("참기름",1,"병","pantry",null)
   ];
 }
+function setSync(v){
+  var box=$("sync");box.textContent="";
+  if(v==="spin"){var sp=el("i","spin");sp.setAttribute("role","img");sp.setAttribute("aria-label","업데이트 중");box.appendChild(sp);}
+  else if(v) box.textContent=v;
+}
 function startShared(db){
   var col=db.collection("items"),catsDoc=db.doc("meta/cats");
   store={
@@ -808,21 +816,29 @@ function startShared(db){
     setCats:function(d){return catsDoc.set(d);}
   };
   catsDoc.onSnapshot(function(snap){if(snap.exists){applyCats(snap.data());render();}},function(e){if(e&&e.code==="permission-denied")denied();});
-  var slow=setTimeout(function(){
-    if(mode==="loading"){$("sync").textContent="연결이 늦어지고 있어요";$("emptyText").textContent="목록에 아직 닿지 못했어요. 연결되면 바로 보여 드릴게요.";}
-    else $("sync").textContent="최신이 아닐 수 있어요";
-  },10000);
-  col.onSnapshot(function(snap){
+  // 서버 확인을 기다리는 동안은 돌아가는 동그라미, 10초가 지나도 확인이 안 되면 "업데이트 있음"
+  var slow=null,syncState="ok";
+  function waiting(){
+    syncState="wait";setSync("spin");clearTimeout(slow);
+    slow=setTimeout(function(){
+      syncState="stale";
+      if(mode==="loading"){setSync("연결이 늦어지고 있어요");$("emptyText").textContent="목록에 아직 닿지 못했어요. 연결되면 바로 보여 드릴게요.";}
+      else setSync("업데이트 있음");
+    },10000);
+  }
+  waiting();
+  col.onSnapshot({includeMetadataChanges:true},function(snap){
     items=snap.docs.map(function(d){return clean(d.data(),d.id);});
     mode="shared";
-    if(!snap.metadata.fromCache){clearTimeout(slow);$("sync").textContent="";}
-    else if($("sync").textContent==="불러오는 중…") $("sync").textContent="확인하는 중…";
+    var m=snap.metadata;
+    if(!m.fromCache&&!m.hasPendingWrites){clearTimeout(slow);syncState="ok";setSync("");}
+    else if(syncState==="ok") waiting();
     render();
   },function(e){
     clearTimeout(slow);
     if(e&&e.code==="permission-denied"){denied();return;}
     if(mode==="loading"){mode="shared";}
-    $("sync").textContent="연결이 끊겼어요";
+    setSync("연결이 끊겼어요");
     toast("목록 연결이 끊겼어요. 화면을 다시 열어 주세요.");
     render();
   });
