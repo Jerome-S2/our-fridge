@@ -296,7 +296,7 @@ textarea{resize:vertical;min-height:64px}
 <script>
 (function(){
 "use strict";
-var DEFAULT_CATS=[{id:"fridge",name:"냉장"},{id:"freezer",name:"냉동"},{id:"pantry",name:"상온"},{id:"cat",name:"고양이",sep:true},{id:"etc",name:"생활용품",sep:true}];   // sep: 모아 보기 탭에 기본으로는 넣지 않는 분류
+var DEFAULT_CATS=[{id:"fridge",name:"냉장"},{id:"freezer",name:"냉동"},{id:"pantry",name:"상온"},{id:"etc",name:"생활용품",sep:true},{id:"cat",name:"고양이",sep:true}];   // sep: 모아 보기 탭에 기본으로는 넣지 않는 분류
 var allName="전체",cats=DEFAULT_CATS.slice();   // 분류는 함께 쓰는 설정(meta/cats)에 저장
 function catName(id){
   if(id==="all")return allName;
@@ -314,7 +314,14 @@ function applyCats(d){
     .map(function(c){return {id:c.id,name:c.name.slice(0,12),sep:c.sep===undefined?(c.id==="cat"||c.id==="etc"):!!c.sep};});
   if(!l.length)return;
   cats=l;allName=typeof d.allName==="string"&&d.allName?d.allName.slice(0,12):"전체";
+  // 예전에 저장된 순서(고양이 → 생활용품)를 한 번만 생활용품 → 고양이로 바꾼다
+  if(!(d.v>=2)){
+    var ids=cats.map(function(c){return c.id;}),ie=ids.indexOf("etc"),ic=ids.indexOf("cat");
+    if(ie>=0&&ic>=0&&ie>ic){var moved=cats.splice(ie,1)[0];cats.splice(ic,0,moved);}
+    catsNeedSave=true;
+  }
 }
+var catsNeedSave=false;
 var ALL_UNITS=["개","팩","봉","병","캔","통","포기","모","단","마리","판","장","줄","컵","포","박스","토막","쪽","g","kg","ml","L"];
 // 이름 → 추천 단위. 위에서부터 먼저 맞는 규칙을 쓰고, 첫 단위가 기본값
 var UNIT_RULES=[
@@ -706,7 +713,7 @@ function openCat(id){
 function saveCats(a,l){
   if(mode==="loading"){toast("아직 불러오는 중이에요. 잠시 뒤 다시 해 주세요.");return;}
   allName=a;cats=l;render();
-  write("__cats",function(){return store.setCats({allName:a,list:l});});
+  write("__cats",function(){return store.setCats({allName:a,list:l,v:2});});
 }
 function initCatForm(){
   $("cClose").addEventListener("click",function(){$("catSheet").close();});
@@ -815,7 +822,11 @@ function startShared(db){
     restore:function(id,d){return col.doc(id).set(d);},
     setCats:function(d){return catsDoc.set(d);}
   };
-  catsDoc.onSnapshot(function(snap){if(snap.exists){applyCats(snap.data());render();}},function(e){if(e&&e.code==="permission-denied")denied();});
+  catsDoc.onSnapshot(function(snap){
+    if(!snap.exists)return;
+    applyCats(snap.data());render();
+    if(catsNeedSave){catsNeedSave=false;write("__cats",function(){return store.setCats({allName:allName,list:cats,v:2});});}
+  },function(e){if(e&&e.code==="permission-denied")denied();});
   // 서버 확인을 기다리는 동안은 돌아가는 동그라미, 10초가 지나도 확인이 안 되면 "연결 확인 중"
   var slow=null,syncState="ok";
   function waiting(){
