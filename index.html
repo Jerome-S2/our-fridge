@@ -471,7 +471,7 @@ function render(){
   var cnt={over:0,m1:0,m3:0};
   shown.forEach(function(i){var s=expStatus(i.exp).s;if(cnt[s]!=null)cnt[s]++;});
   var lg=$("legend");lg.textContent="";
-  [["over","지남"],["m1","일주일"],["m3","한 달"]].forEach(function(p){
+  [["over","Over"],["m1","~7D"],["m3","~1M"]].forEach(function(p){
     var s=el("span");s.appendChild(el("i","dot "+p[0]));s.appendChild(document.createTextNode(p[1]+" "));s.appendChild(el("b",null,String(cnt[p[0]])));lg.appendChild(s);
   });
   shown.sort(function(a,b){
