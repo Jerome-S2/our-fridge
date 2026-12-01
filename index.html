@@ -274,7 +274,7 @@ textarea{resize:vertical;min-height:64px}
     <div class="field">
       <label for="fExp">유통기한</label>
       <div class="exp-row">
-        <input type="text" id="fExp" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="예: 20261225">
+        <input type="text" id="fExp" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="예: 20261225, 기한 없으면 공란">
         <button type="button" id="calBtn" aria-label="달력에서 고르기" aria-expanded="false" aria-controls="cal">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
         </button>
@@ -864,13 +864,13 @@ function initForm(){
   }
   $("qMinus").addEventListener("click",function(){qstep(-1);});
   $("qPlus").addEventListener("click",function(){qstep(1);});
-  [["당일",0,"t"],["1일",1,"d"],["1주",7,"d"],["1달",1,"m"],["3달",3,"m"],["6달",6,"m"],["1년",12,"m"],["없음",0,"x"]].forEach(function(q){
-    var b=el("button",null,q[2]==="x"?"기한 없음":q[2]==="t"?q[0]:"+"+q[0]);b.type="button";
+  [["당일",0,"t"],["1일",1,"d"],["1주",7,"d"],["1달",1,"m"],["3달",3,"m"],["6달",6,"m"],["1년",12,"m"]].forEach(function(q){
+    var b=el("button",null,q[2]==="t"?q[0]:"+"+q[0]);b.type="button";
     b.addEventListener("click",function(){
       var base=parseYmd(getExp()||"")||today();   // 이미 날짜가 있으면 거기에 더한다
       $("fErr").textContent="";
       if(q[2]==="t"){setExp(ymd(today()));return;}   // 당일은 더하지 않고 오늘로 맞춘다
-      setExp(q[2]==="x"?"":ymd(q[2]==="d"?addDays(base,q[1]):addMonths(base,q[1])));
+      setExp(ymd(q[2]==="d"?addDays(base,q[1]):addMonths(base,q[1])));
     });
     $("expQuick").appendChild(b);
   });
