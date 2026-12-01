@@ -155,6 +155,19 @@ textarea{resize:vertical;min-height:64px}
 .chips button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
 .quick{display:flex;flex-wrap:wrap;gap:6px}
 .quick button{border:1px solid var(--line);background:transparent;border-radius:8px;padding:4px 9px;font-size:13px;color:var(--muted)}
+.exp-row{display:grid;grid-template-columns:1fr 44px;gap:6px}
+.exp-row button{border:1px solid var(--line);background:var(--bg);border-radius:10px;display:grid;place-items:center;color:var(--muted);padding:0}
+.exp-row button[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+.exp-row svg{width:20px;height:20px}
+.cal{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg)}
+.cal-head{display:grid;grid-template-columns:40px 1fr 1fr 40px;gap:6px;margin-bottom:8px}
+.cal-head button{border:1px solid var(--line);background:var(--surface);border-radius:10px;font-size:18px;line-height:1;padding:0}
+.cal-head select{min-height:40px;padding:6px 8px;background:var(--surface)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-grid span{font-size:12px;color:var(--muted);padding:4px 0}
+.cal-grid button{border:0;background:none;border-radius:8px;min-height:38px;font-size:15px;padding:0}
+.cal-grid button.today{box-shadow:inset 0 0 0 1px var(--accent)}
+.cal-grid button.sel{background:var(--accent);color:var(--accent-ink);font-weight:600}
 .actions{display:flex;gap:10px;align-items:center;margin-top:4px}
 .save{flex:1;border:0;background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:13px;font-weight:600;font-size:16px}
 .del{border:1px solid var(--over);color:var(--over);background:transparent;border-radius:12px;padding:12px 14px;font-weight:600}
@@ -260,7 +273,21 @@ textarea{resize:vertical;min-height:64px}
     </div>
     <div class="field">
       <label for="fExp">유통기한</label>
-      <input type="date" id="fExp">
+      <div class="exp-row">
+        <input type="text" id="fExp" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="예: 20261225">
+        <button type="button" id="calBtn" aria-label="달력에서 고르기" aria-expanded="false" aria-controls="cal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+        </button>
+      </div>
+      <div class="cal" id="cal" hidden>
+        <div class="cal-head">
+          <button type="button" id="calPrev" aria-label="이전 달">‹</button>
+          <select id="calYear" aria-label="연도"></select>
+          <select id="calMonth" aria-label="월"></select>
+          <button type="button" id="calNext" aria-label="다음 달">›</button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
       <div class="quick" id="expQuick"></div>
     </div>
     <div class="field">
@@ -398,6 +425,16 @@ function addDays(d,n){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n
 function parseYmd(s){
   var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");
   return m?new Date(+m[1],+m[2]-1,+m[3]):null;
+}
+// 유통기한 입력칸: 숫자 8자리(20261225)나 2026.12.25 / 2026-12-25 / 2026/12/25 모두 받는다.
+// 비어 있으면 "", 날짜로 읽을 수 없으면 null
+function parseExpText(s){
+  s=(s||"").trim(); if(!s) return "";
+  var m=/^(\d{4})(\d{2})(\d{2})$/.exec(s)||/^(\d{4})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\.?$/.exec(s);
+  if(!m) return null;
+  var y=+m[1],mo=+m[2],d=+m[3],dt=new Date(y,mo-1,d);
+  if(y<1000||dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d) return null;   // 2월 30일 같은 없는 날짜
+  return ymd(dt);
 }
 // 지남=빨강, 일주일 이내=주황, 한 달 이내=노랑
 function expStatus(exp){
@@ -689,6 +726,61 @@ function refreshUnits(){
   });
   $("unitHint").textContent=sugg&&name?(unitTouched?"추천 단위 중에서 바로 고를 수 있어요.":"'"+name+"'에 맞춰 "+sugg[0]+"(으)로 골랐어요. 다른 단위는 위 목록에서 바꿀 수 있어요."):"";
 }
+/* ---------- 유통기한 입력 + 달력 ---------- */
+var calY=0,calM=0;
+function getExp(){return parseExpText($("fExp").value);}
+function setExp(v){
+  $("fExp").value=v?v.replace(/-/g,"."):"";
+  if(!$("cal").hidden) showCal(v);
+}
+function showCal(v){
+  var d=parseYmd(v||"")||today();
+  calY=d.getFullYear();calM=d.getMonth();renderCal();
+}
+function closeCal(){$("cal").hidden=true;$("calBtn").setAttribute("aria-expanded","false");}
+function renderCal(){
+  var t=today(),sel=getExp()||"",ty=t.getFullYear();
+  var ys=$("calYear"),ms=$("calMonth"),g=$("calGrid"),y,i;
+  ys.textContent="";
+  for(y=Math.min(ty-1,calY);y<=Math.max(ty+10,calY);y++){var o=el("option",null,y+"년");o.value=y;ys.appendChild(o);}
+  ys.value=calY;
+  if(!ms.options.length) for(i=0;i<12;i++){var mo=el("option",null,(i+1)+"월");mo.value=i;ms.appendChild(mo);}
+  ms.value=calM;
+  g.textContent="";
+  ["일","월","화","수","목","금","토"].forEach(function(w){g.appendChild(el("span",null,w));});
+  var first=new Date(calY,calM,1).getDay(),last=new Date(calY,calM+1,0).getDate();
+  for(i=0;i<first;i++) g.appendChild(el("i"));
+  for(i=1;i<=last;i++){
+    var v=ymd(new Date(calY,calM,i)),b=el("button",null,""+i);b.type="button";b.dataset.v=v;
+    if(v===ymd(t)) b.classList.add("today");
+    if(v===sel){b.classList.add("sel");b.setAttribute("aria-pressed","true");}
+    g.appendChild(b);
+  }
+}
+function initExp(){
+  $("fExp").addEventListener("input",function(){
+    var v=parseExpText(this.value);
+    if(/^\d{8}$/.test(this.value.trim())&&v) this.value=v.replace(/-/g,".");   // 8자리를 다 치면 바로 날짜 모양으로
+    if(v&&!$("cal").hidden) showCal(v);
+    $("fErr").textContent="";
+  });
+  $("fExp").addEventListener("blur",function(){var v=parseExpText(this.value);if(v) this.value=v.replace(/-/g,".");});
+  $("calBtn").addEventListener("click",function(){
+    if(!$("cal").hidden){closeCal();return;}
+    $("cal").hidden=false;this.setAttribute("aria-expanded","true");
+    showCal(getExp());
+    $("cal").scrollIntoView({block:"nearest"});
+  });
+  $("calPrev").addEventListener("click",function(){var d=new Date(calY,calM-1,1);calY=d.getFullYear();calM=d.getMonth();renderCal();});
+  $("calNext").addEventListener("click",function(){var d=new Date(calY,calM+1,1);calY=d.getFullYear();calM=d.getMonth();renderCal();});
+  $("calYear").addEventListener("change",function(){calY=+this.value;renderCal();});
+  $("calMonth").addEventListener("change",function(){calM=+this.value;renderCal();});
+  $("calGrid").addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    $("fErr").textContent="";
+    setExp(b.dataset.v);closeCal();
+  });
+}
 function openSheet(it){
   editingId=it?it.id:null;
   unitTouched=!!it;
@@ -698,7 +790,7 @@ function openSheet(it){
   $("fErr").textContent="";
   $("fName").value=it?it.name:"";
   $("fQty").value=it?fmtQty(curQty(it)):"1";
-  $("fExp").value=it?it.exp:"";
+  closeCal();setExp(it?it.exp:"");
   $("fNote").value=it?it.note:"";
   var cat=it?catOf(it):(tab==="all"?cats[0].id:tab);
   buildCatSeg();
@@ -758,6 +850,7 @@ function initCatForm(){
 
 function initForm(){
   buildCatSeg();
+  initExp();
   $("fName").addEventListener("input",refreshUnits);
   $("fUnit").addEventListener("change",function(){
     unitTouched=true;
@@ -774,9 +867,10 @@ function initForm(){
   [["당일",0,"t"],["1일",1,"d"],["1주",7,"d"],["1달",1,"m"],["3달",3,"m"],["6달",6,"m"],["1년",12,"m"],["없음",0,"x"]].forEach(function(q){
     var b=el("button",null,q[2]==="x"?"기한 없음":q[2]==="t"?q[0]:"+"+q[0]);b.type="button";
     b.addEventListener("click",function(){
-      var base=parseYmd($("fExp").value)||today();   // 이미 날짜가 있으면 거기에 더한다
-      if(q[2]==="t"){$("fExp").value=ymd(today());return;}   // 당일은 더하지 않고 오늘로 맞춘다
-      $("fExp").value=q[2]==="x"?"":ymd(q[2]==="d"?addDays(base,q[1]):addMonths(base,q[1]));
+      var base=parseYmd(getExp()||"")||today();   // 이미 날짜가 있으면 거기에 더한다
+      $("fErr").textContent="";
+      if(q[2]==="t"){setExp(ymd(today()));return;}   // 당일은 더하지 않고 오늘로 맞춘다
+      setExp(q[2]==="x"?"":ymd(q[2]==="d"?addDays(base,q[1]):addMonths(base,q[1])));
     });
     $("expQuick").appendChild(b);
   });
@@ -795,8 +889,10 @@ function initForm(){
     if(!unit){$("fErr").textContent="단위를 입력해 주세요.";$("fUnitCustom").focus();return;}
     var qty=parseFloat($("fQty").value);
     if(!isFinite(qty)||qty<0){$("fErr").textContent="개수는 0 이상의 숫자로 입력해 주세요.";$("fQty").focus();return;}
+    var exp=getExp();
+    if(exp===null){$("fErr").textContent="유통기한은 20261225처럼 숫자 8자리로 입력해 주세요.";$("fExp").focus();return;}
     if(mode==="loading"){$("fErr").textContent="아직 목록을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.";return;}
-    var data={name:name,qty:Math.round(qty*100)/100,unit:unit,cat:selectedCat(),exp:$("fExp").value||"",note:$("fNote").value.trim()};
+    var data={name:name,qty:Math.round(qty*100)/100,unit:unit,cat:selectedCat(),exp:exp,note:$("fNote").value.trim()};
     var id=editingId;closeSheet();
     if(id){
       clearTimeout(qtyTimers[id]);delete pendingQty[id];
