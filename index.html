@@ -297,7 +297,7 @@ textarea{resize:vertical;min-height:64px}
 <script>
 (function(){
 "use strict";
-var DEFAULT_CATS=[{id:"fridge",name:"냉장"},{id:"freezer",name:"냉동"},{id:"pantry",name:"상온"},{id:"etc",name:"생활",sep:true},{id:"cat",name:"고양이",sep:true}];   // sep: 모아 보기 탭에 기본으로는 넣지 않는 분류
+var DEFAULT_CATS=[{id:"fridge",name:"냉장"},{id:"freezer",name:"냉동"},{id:"pantry",name:"상온"},{id:"etc",name:"용품",sep:true},{id:"cat",name:"고양이",sep:true}];   // sep: 모아 보기 탭에 기본으로는 넣지 않는 분류
 var allName="전체",cats=DEFAULT_CATS.slice();   // 분류는 함께 쓰는 설정(meta/cats)에 저장
 function catName(id){
   if(id==="all")return allName;
@@ -321,9 +321,9 @@ function applyCats(d){
     if(ie>=0&&ic>=0&&ie>ic){var moved=cats.splice(ie,1)[0];cats.splice(ic,0,moved);}
     catsNeedSave=true;
   }
-  // 예전 이름 "생활용품"을 한 번만 "생활"로 줄인다
-  if(!(d.v>=3)){
-    cats.forEach(function(c){if(c.id==="etc"&&c.name==="생활용품")c.name="생활";});
+  // 예전 이름 "생활용품", "생활"을 한 번만 "용품"으로 바꾼다
+  if(!(d.v>=4)){
+    cats.forEach(function(c){if(c.id==="etc"&&(c.name==="생활용품"||c.name==="생활"))c.name="용품";});
     catsNeedSave=true;
   }
 }
@@ -725,7 +725,7 @@ function openCat(id){
 function saveCats(a,l){
   if(mode==="loading"){toast("아직 불러오는 중이에요. 잠시 뒤 다시 해 주세요.");return;}
   allName=a;cats=l;render();
-  write("__cats",function(){return store.setCats({allName:a,list:l,v:3});});
+  write("__cats",function(){return store.setCats({allName:a,list:l,v:4});});
 }
 function initCatForm(){
   $("cClose").addEventListener("click",function(){$("catSheet").close();});
@@ -837,7 +837,7 @@ function startShared(db){
   catsDoc.onSnapshot(function(snap){
     if(!snap.exists)return;
     applyCats(snap.data());render();
-    if(catsNeedSave){catsNeedSave=false;write("__cats",function(){return store.setCats({allName:allName,list:cats,v:3});});}
+    if(catsNeedSave){catsNeedSave=false;write("__cats",function(){return store.setCats({allName:allName,list:cats,v:4});});}
   },function(e){if(e&&e.code==="permission-denied")denied();});
   // 서버 확인을 기다리는 동안은 돌아가는 동그라미, 10초가 지나도 확인이 안 되면 "연결 확인 중"
   var slow=null,syncState="ok";
