@@ -80,7 +80,7 @@ h1{font-family:var(--display);font-weight:400;font-size:26px;margin:0;letter-spa
 .tab .n{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .tab[aria-selected="true"] .n{color:inherit;opacity:.8}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);padding:0 2px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;white-space:nowrap;font-size:13px;color:var(--muted);padding:0 2px}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .bar select{flex:none;width:auto;min-height:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 8px;font-size:13px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -471,7 +471,7 @@ function render(){
   var cnt={over:0,m1:0,m3:0};
   shown.forEach(function(i){var s=expStatus(i.exp).s;if(cnt[s]!=null)cnt[s]++;});
   var lg=$("legend");lg.textContent="";
-  [["over","지남"],["m1","일주일 이내"],["m3","한 달 이내"]].forEach(function(p){
+  [["over","지남"],["m1","일주일"],["m3","한 달"]].forEach(function(p){
     var s=el("span");s.appendChild(el("i","dot "+p[0]));s.appendChild(document.createTextNode(p[1]+" "));s.appendChild(el("b",null,String(cnt[p[0]])));lg.appendChild(s);
   });
   shown.sort(function(a,b){
