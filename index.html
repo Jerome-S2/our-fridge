@@ -401,7 +401,7 @@ function expStatus(exp){
   var t=today();
   var days=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()))/86400000);
   var s=days<0?"over":(days<=7?"m1":(d<=addMonths(t,1)?"m3":"ok"));
-  var label=days<0?(-days)+"일 지남":(days===0?"오늘까지":"D-"+days);
+  var label=days<0?(-days)+"일 지남":(days===0?"D-DAY":"D-"+days);
   return {s:s,days:days,label:label,date:exp.replace(/-/g,".")};
 }
 
@@ -767,10 +767,11 @@ function initForm(){
   }
   $("qMinus").addEventListener("click",function(){qstep(-1);});
   $("qPlus").addEventListener("click",function(){qstep(1);});
-  [["1일",1,"d"],["1주",7,"d"],["1달",1,"m"],["3달",3,"m"],["6달",6,"m"],["1년",12,"m"],["없음",0,"x"]].forEach(function(q){
-    var b=el("button",null,q[2]==="x"?"기한 없음":"+"+q[0]);b.type="button";
+  [["당일",0,"t"],["1일",1,"d"],["1주",7,"d"],["1달",1,"m"],["3달",3,"m"],["6달",6,"m"],["1년",12,"m"],["없음",0,"x"]].forEach(function(q){
+    var b=el("button",null,q[2]==="x"?"기한 없음":q[2]==="t"?q[0]:"+"+q[0]);b.type="button";
     b.addEventListener("click",function(){
       var base=parseYmd($("fExp").value)||today();   // 이미 날짜가 있으면 거기에 더한다
+      if(q[2]==="t"){$("fExp").value=ymd(today());return;}   // 당일은 더하지 않고 오늘로 맞춘다
       $("fExp").value=q[2]==="x"?"":ymd(q[2]==="d"?addDays(base,q[1]):addMonths(base,q[1]));
     });
     $("expQuick").appendChild(b);
