@@ -102,6 +102,9 @@ h1{font-family:var(--display);font-weight:400;font-size:26px;margin:0;letter-spa
 .item.m3{background:color-mix(in srgb,var(--m3-bg) 45%,var(--surface))}
 .item.m1{background:color-mix(in srgb,var(--m1-bg) 50%,var(--surface))}
 .item.over{background:color-mix(in srgb,var(--over-bg) 55%,var(--surface))}
+/* 오늘까지(D-DAY): 주황에서 빨강으로 넘어가는 그라데이션 */
+.item.dday{background:linear-gradient(90deg,color-mix(in srgb,var(--m1-bg) 65%,var(--surface)),color-mix(in srgb,var(--over-bg) 75%,var(--surface)))}
+.item.dday .stripe{background:linear-gradient(180deg,var(--m1),var(--over))}
 .item.zero .name{color:var(--muted);text-decoration:line-through}
 .main{border:0;background:none;text-align:left;padding:11px 8px 11px 12px;min-width:0;display:flex;flex-direction:column;gap:4px}
 .name{font-weight:600;font-size:16px;overflow-wrap:anywhere}
@@ -110,6 +113,7 @@ h1{font-family:var(--display);font-weight:400;font-size:26px;margin:0;letter-spa
 .pill.m3{background:var(--m3-bg);color:var(--m3-ink)}
 .pill.m1{background:var(--m1-bg);color:var(--m1-ink)}
 .pill.over{background:var(--over-bg);color:var(--over-ink)}
+.pill.dday{background:linear-gradient(90deg,#C95400,#C92A22);color:#fff}
 .cat{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:12px}
 .note{overflow-wrap:anywhere}
 .qty{display:flex;align-items:center;gap:2px;padding:0 8px 0 0}
@@ -507,7 +511,7 @@ function render(){
   var list=$("list");list.textContent="";
   shown.forEach(function(it){
     var st=expStatus(it.exp),q=curQty(it);
-    var li=el("li","item"+(st.s==="over"||st.s==="m1"||st.s==="m3"?" "+st.s:""));
+    var li=el("li","item"+(st.s==="over"||st.s==="m1"||st.s==="m3"?" "+st.s:"")+(st.days===0?" dday":""));
     li.appendChild(el("span","stripe"));
     var main=el("button","main");main.type="button";main.setAttribute("aria-label",it.name+" 수정");
     main.appendChild(el("span","name",it.name));
@@ -515,7 +519,7 @@ function render(){
     if(st.s==="none") meta.appendChild(el("span",null,"기한 없음"));
     else{
       if(st.s==="ok") meta.appendChild(el("span",null,st.label));
-      else meta.appendChild(el("span","pill "+st.s,st.label));
+      else meta.appendChild(el("span","pill "+st.s+(st.days===0?" dday":""),st.label));
       meta.appendChild(el("span",null,st.date));
     }
     if(tab==="all") meta.appendChild(el("span","cat",catName(catOf(it))));
