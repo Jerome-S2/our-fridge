@@ -224,7 +224,7 @@ textarea{resize:vertical;min-height:64px}
   <div class="empty" id="empty" hidden><p id="emptyText"></p><button type="button" id="seedBtn" hidden>예시 품목 채워보기</button></div>
 </div>
 
-<footer class="foot" id="foot" hidden><span id="who"></span><button type="button" id="logoutBtn">로그아웃</button></footer>
+<footer class="foot" id="foot" hidden><span id="who"></span><button type="button" id="copyBtn">표로 복사</button><button type="button" id="logoutBtn">로그아웃</button></footer>
 
 <div class="gate" id="gate">
   <img src="icons/icon-192.png" alt="">
@@ -987,6 +987,46 @@ $("q").addEventListener("input",function(){query=this.value.toLowerCase().replac
 $("noticeBtn").addEventListener("click",function(){
   if(showDone&&!query){showDone=false;render();return;}
   items.filter(function(i){return i.example;}).forEach(function(i){write(i.id,function(){return store.remove(i.id);});});
+});
+
+/* ---------- 표로 복사 ---------- */
+// 남아 있는 상품 전체를 탭으로 나눈 표로 클립보드에 넣는다 (시트나 메모에 붙이면 표가 된다)
+function tableText(){
+  var order={};
+  cats.forEach(function(c,i){order[c.id]=(c.sep?100:0)+i;});
+  var rows=items.filter(function(i){return curQty(i)>0;});
+  rows.sort(function(a,b){
+    var ca=order[catOf(a)],cb=order[catOf(b)];
+    if(ca!==cb) return ca-cb;
+    if(!a.exp!==!b.exp) return a.exp?-1:1;
+    if(a.exp!==b.exp) return a.exp<b.exp?-1:1;
+    return a.name.localeCompare(b.name,"ko");
+  });
+  function cell(v){return String(v).replace(/[\t\r\n]+/g," ").trim();}
+  var lines=[["분류","이름","수량","단위","유통기한","남은 기간","비고"].join("\t")];
+  rows.forEach(function(it){
+    var st=expStatus(it.exp);
+    lines.push([catName(catOf(it)),it.name,fmtQty(curQty(it)),it.unit,it.exp,st.s==="none"?"":st.label,it.note].map(cell).join("\t"));
+  });
+  return {n:rows.length,text:lines.join("\n")};
+}
+function copyText(text){
+  function old(){
+    var ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");
+    ta.style.cssText="position:fixed;left:0;top:0;opacity:0";
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,text.length);
+    var ok=false;try{ok=document.execCommand("copy");}catch(e){}
+    document.body.removeChild(ta);
+    return ok?Promise.resolve():Promise.reject();
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(old);
+  return old();
+}
+$("copyBtn").addEventListener("click",function(){
+  if(mode==="loading"){toast("아직 불러오는 중이에요. 잠시 뒤 다시 해 주세요.");return;}
+  var t=tableText();
+  if(!t.n){toast("복사할 상품이 없어요.");return;}
+  copyText(t.text).then(function(){toast("남은 상품 "+t.n+"개를 표로 복사했어요.");},function(){toast("복사하지 못했어요. 다시 눌러 주세요.");});
 });
 
 $("sort").value=sortKey;
