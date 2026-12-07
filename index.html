@@ -275,7 +275,7 @@ textarea{resize:vertical;min-height:64px}
     <div class="field">
       <label for="fExp">유통기한</label>
       <div class="exp-row">
-        <input type="text" id="fExp" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="예: 20261225, 기한 없으면 공란">
+        <input type="text" id="fExp" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="예: 261225 또는 20261225, 없으면 공란">
         <button type="button" id="calBtn" aria-label="달력에서 고르기" aria-expanded="false" aria-controls="cal">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
         </button>
@@ -361,7 +361,7 @@ function applyCats(d){
   }
 }
 var catsNeedSave=false;
-var ALL_UNITS=["개","팩","봉","병","캔","통","포기","모","단","마리","판","장","줄","컵","포","박스","토막","쪽","g","kg","ml","L"];
+var ALL_UNITS=["개","팩","봉","병","캔","통","포기","모","단","마리","판","장","줄","컵","포","박스","토막","조각","쪽","g","kg","ml","L"];
 // 이름 → 추천 단위. 위에서부터 먼저 맞는 규칙을 쓰고, 첫 단위가 기본값
 // exact: 이름 전체가 같을 때만, end: 이름이 그 말로 끝날 때만
 var UNIT_RULES=[
@@ -381,6 +381,9 @@ var UNIT_RULES=[
   {k:["리가토니","펜네","푸실리","마카로니"],u:["g","봉","개"]},
   {k:["엽떡"],u:["통","팩"]},
   {k:["만두","돈까스","너겟","볶음밥","핫도그"],u:["봉","팩","개"]},
+  {k:["피자빵"],u:["개","봉","팩"]},
+  {k:["피자"],u:["조각","판","개","박스"]},
+  {k:["치킨"],u:["조각","마리","개","봉"]},
   {k:["찌개","카레"],u:["팩","통","개"]},
   {k:["국","탕","죽"],end:true,u:["팩","통","개"]},
   {k:["김치","깍두기"],u:["포기","통","kg","봉"]},
@@ -472,13 +475,14 @@ function parseYmd(s){
   var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");
   return m?new Date(+m[1],+m[2]-1,+m[3]):null;
 }
-// 유통기한 입력칸: 숫자 8자리(20261225)나 2026.12.25 / 2026-12-25 / 2026/12/25 모두 받는다.
+// 유통기한 입력칸: 숫자 8자리(20261225)나 6자리(261225), 2026.12.25 / 26.12.25 / 2026-12-25 / 2026/12/25 모두 받는다.
+// 연도를 두 자리로 쓰면 20xx년으로 읽는다.
 // 비어 있으면 "", 날짜로 읽을 수 없으면 null
 function parseExpText(s){
   s=(s||"").trim(); if(!s) return "";
-  var m=/^(\d{4})(\d{2})(\d{2})$/.exec(s)||/^(\d{4})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\.?$/.exec(s);
+  var m=/^(\d{4}|\d{2})(\d{2})(\d{2})$/.exec(s)||/^(\d{4}|\d{2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\.?$/.exec(s);
   if(!m) return null;
-  var y=+m[1],mo=+m[2],d=+m[3],dt=new Date(y,mo-1,d);
+  var y=m[1].length===2?2000+(+m[1]):+m[1],mo=+m[2],d=+m[3],dt=new Date(y,mo-1,d);
   if(y<1000||dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d) return null;   // 2월 30일 같은 없는 날짜
   return ymd(dt);
 }
@@ -939,7 +943,7 @@ function initForm(){
     var qty=parseFloat($("fQty").value);
     if(!isFinite(qty)||qty<0){$("fErr").textContent="개수는 0 이상의 숫자로 입력해 주세요.";$("fQty").focus();return;}
     var exp=getExp();
-    if(exp===null){$("fErr").textContent="유통기한은 20261225처럼 숫자 8자리로 입력해 주세요.";$("fExp").focus();return;}
+    if(exp===null){$("fErr").textContent="유통기한은 261225나 20261225처럼 숫자로 입력해 주세요.";$("fExp").focus();return;}
     if(mode==="loading"){$("fErr").textContent="아직 목록을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.";return;}
     var data={name:name,qty:Math.round(qty*100)/100,unit:unit,cat:selectedCat(),exp:exp,note:$("fNote").value.trim(),unopened:$("fUnopened").checked};
     var id=editingId;closeSheet();
