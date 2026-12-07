@@ -207,7 +207,7 @@ textarea{resize:vertical;min-height:64px}
       </span>
     </div>
     <div class="search" id="searchRow" hidden>
-      <input type="search" id="q" autocomplete="off" placeholder="이름이나 비고로 검색" aria-label="상품 검색">
+      <input type="search" id="q" autocomplete="off" placeholder="이름, 비고, 키워드(빵, 술, 채소, 소스 등)로 검색" aria-label="상품 검색">
       <button type="button" id="qClose">닫기</button>
     </div>
     <div class="tabs" id="tabs" role="tablist" aria-label="보관 위치"></div>
@@ -576,6 +576,7 @@ function render(){
   var doneN=items.filter(function(i){return curQty(i)<=0;}).length;
   var grp=query?groupFor(query):null;
   var base=query?items.filter(function(i){return (i.name+" "+i.note+(i.unopened?" 미개봉":"")).toLowerCase().replace(/\s/g,"").indexOf(query)>=0||(grp&&inGroup(i,grp));})
+                     .filter(function(i){return !grp||curQty(i)>0;})   // 제품군 검색에서는 다 먹은 것을 빼고 보여 준다
                :items.filter(function(i){return (curQty(i)<=0)===showDone;});
   $("doneBtn").disabled=!!query;
   renderTabs(base);
