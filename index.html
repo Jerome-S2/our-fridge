@@ -557,7 +557,11 @@ function renderTabs(base){
     b.addEventListener("pointermove",function(e){if(t&&(Math.abs(e.clientX-sx)>8||Math.abs(e.clientY-sy)>8))cancel();});
     ["pointerup","pointercancel","pointerleave"].forEach(function(ev){b.addEventListener(ev,cancel);});
     b.addEventListener("contextmenu",function(e){e.preventDefault();cancel();if(!$("catSheet").open)openCat(c.id);});
-    b.addEventListener("click",function(){if(longFired){longFired=false;return;}tab=c.id;render();});
+    b.addEventListener("click",function(){
+      if(longFired){longFired=false;return;}
+      if(query&&tab===c.id){setSearch(false);return;}   // 검색 중에 켜져 있는 탭을 한 번 더 누르면 검색을 끝낸다
+      tab=c.id;render();
+    });
     box.appendChild(b);
   });
   var add=el("button","tab tab-add","+");add.type="button";add.setAttribute("aria-label","분류 추가");add.title="분류 추가";
