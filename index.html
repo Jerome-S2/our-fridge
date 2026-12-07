@@ -115,6 +115,7 @@ h1{font-family:var(--display);font-weight:400;font-size:26px;margin:0;letter-spa
 .pill.over{background:var(--over-bg);color:var(--over-ink)}
 .pill.dday{background:linear-gradient(90deg,#C95400,#C92A22);color:#fff}
 .cat{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:12px}
+.cat.unopened{border-color:var(--accent);color:var(--accent);font-weight:600}
 .note{overflow-wrap:anywhere}
 .qty{display:flex;align-items:center;gap:2px;padding:0 8px 0 0}
 .qty button{-webkit-touch-callout:none;touch-action:manipulation;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:18px;line-height:1;display:grid;place-items:center}
@@ -292,8 +293,9 @@ textarea{resize:vertical;min-height:64px}
     </div>
     <div class="field">
       <label for="fNote">비고</label>
-      <textarea id="fNote" maxlength="200" placeholder="예: 엄마표, 개봉함"></textarea>
+      <textarea id="fNote" maxlength="200" placeholder="예: 엄마표, 먼저 쓰기"></textarea>
     </div>
+    <label class="check" style="margin:-4px 0 14px"><input type="checkbox" id="fUnopened"><span>미개봉 (아직 뜯지 않았어요)</span></label>
     <div class="err" id="fErr" role="alert"></div>
     <div class="actions">
       <button type="button" class="del" id="delBtn" hidden>삭제</button>
@@ -361,42 +363,58 @@ function applyCats(d){
 var catsNeedSave=false;
 var ALL_UNITS=["개","팩","봉","병","캔","통","포기","모","단","마리","판","장","줄","컵","포","박스","토막","쪽","g","kg","ml","L"];
 // 이름 → 추천 단위. 위에서부터 먼저 맞는 규칙을 쓰고, 첫 단위가 기본값
+// exact: 이름 전체가 같을 때만, end: 이름이 그 말로 끝날 때만
 var UNIT_RULES=[
-  {k:["샴푸","린스","컨디셔너","트리트먼트","바디워시","핸드워시","핸드크림","로션","클렌징","리필"],u:["ml","L","개","통"]},
+  {k:["리필"],u:["ml","L","개"]},
+  {k:["샴푸","린스","컨디셔너","트리트먼트","바디워시","핸드워시","핸드크림","로션","클렌징","소독제"],u:["개","ml","통"]},
+  {k:["칫솔","치약","수세미","걸레","티슈","휴지","키친타월","세제","락스","청소","배수관","모래삽","행주","고무장갑","면봉","마스크"],u:["개","통","박스"]},
   {k:["츄르","짜먹는"],u:["개","포","박스"]},
   {k:["사료"],u:["kg","포","봉"]},
   {k:["모래"],u:["포","L","kg"]},
   {k:["캣","고양이","습식"],u:["캔","개","봉"]},
-  {k:["만두","돈까스","너겟","볶음밥","핫도그"],u:["봉","개","팩"]},
-  {k:["찌개","국","탕","카레","죽"],u:["팩","통","개"]},
-  {k:["김치","깍두기"],u:["포기","kg","통","봉"]},
+  {k:["고량주","담금주","청주","사케","위스키","샴페인","리큐르","보드카","데킬라","하이볼","깔루아","바카디","베일리스","말리부","마가리타","맥칼란","모스카토"],u:["병","ml"]},
+  {k:["간장","참치액","액젓","스톡","맛술","미림","원액","기름","오일","카놀라유","포도씨유"],u:["병","ml","통"]},
+  {k:["유자청","매실청","레몬청","생강청","자몽청"],u:["통","병"]},
+  {k:["쌀","잡곡","현미","밀가루","설탕"],u:["kg","포","봉","g"]},
+  {k:["소금","솔트","후추","페퍼","스파이스","시즈닝","페페론치노","참깨","통깨","들깨","전분"],u:["통","봉","g","병"]},
+  {k:["국수","소면","메밀면","당면","우동","짜파게티","짜장면","냉면","쫄면"],u:["개","봉","팩"]},
+  {k:["리가토니","펜네","푸실리","마카로니"],u:["g","봉","개"]},
+  {k:["엽떡"],u:["통","팩"]},
+  {k:["만두","돈까스","너겟","볶음밥","핫도그"],u:["봉","팩","개"]},
+  {k:["찌개","카레"],u:["팩","통","개"]},
+  {k:["국","탕","죽"],end:true,u:["팩","통","개"]},
+  {k:["김치","깍두기"],u:["포기","통","kg","봉"]},
   {k:["배추","양배추","양상추"],u:["포기","통","개"]},
   {k:["수박","멜론"],u:["통","개"]},
   {k:["계란","달걀"],u:["개","판"]},
   {k:["요거트","요구르트","요플레","푸딩"],u:["개","컵","병"]},
   {k:["우유","두유","생크림"],u:["팩","병","ml","L"]},
-  {k:["맥주","콜라","사이다","탄산"],u:["캔","병"]},
-  {k:["소주","와인","막걸리","주스","음료","생수","식초","간장","참기름","들기름","액젓","식용유","올리브유","소스","케첩","케찹","마요네즈","드레싱","시럽","꿀"],u:["병","통","ml"]},
+  {k:["맥주","콜라","사이다","탄산","아르투아"],u:["캔","병"]},
+  {k:["소주","와인","막걸리","주스","음료","생수","박카스","식초","참기름","들기름","식용유","올리브유","소스","케첩","케찹","마요네즈","드레싱","시럽","꿀"],u:["병","통","ml"]},
   {k:["물"],exact:true,u:["병","L"]},
-  {k:["고추장","된장","쌈장","잼","버터"],u:["통","개","g"]},
+  {k:["와사비","고추냉이","겨자","연유"],u:["개","통"]},
+  {k:["고추장","된장","쌈장","잼","버터","다진마늘"],u:["통","개","g"]},
   {k:["닭가슴살","소시지","베이컨","햄","어묵","떡","떡국","떡볶이","두부면"],u:["팩","개","봉"]},
-  {k:["삼겹살","목살","소고기","돼지","한우","갈비","불고기","닭","오리","고기","차돌","등심","안심","다짐육"],u:["g","팩","kg"]},
+  {k:["삼겹살","목살","소고기","돼지","한우","갈비","불고기","닭","오리","고기","차돌","등심","안심","다짐육","수육"],u:["g","팩","kg"]},
   {k:["고등어","갈치","조기","생선","오징어","새우","굴비","꽁치","낙지"],u:["마리","팩","토막"]},
   {k:["연어","참치회","회"],u:["팩","g","토막"]},
-  {k:["참치","스팸","통조림","옥수수캔","골뱅이"],u:["캔","개"]},
+  {k:["참치","스팸","통조림","옥수수캔","골뱅이"],u:["캔","개","통"]},
   {k:["두부"],u:["모","팩"]},
-  {k:["대파","쪽파","실파","부추","시금치","미나리","깻잎","상추","열무"],u:["단","봉","g"]},
+  {k:["상추","깻잎","파슬리","새싹","샐러드","루꼴라","바질","고수","월계수"],u:["봉","팩","개"]},
+  {k:["대파","쪽파","실파","부추","시금치","미나리","열무"],u:["단","봉","g"]},
   {k:["마늘"],u:["통","쪽","봉","g"]},
-  {k:["쌀","잡곡","현미","밀가루","설탕","소금"],u:["kg","포","봉"]},
+  {k:["미역","다시마","콘부"],u:["봉","포","팩"]},
+  {k:["가루","파우더"],u:["봉","g","통","개"]},
   {k:["햇반","즉석밥","컵라면","컵밥"],u:["개","박스"]},
-  {k:["빵","베이글","도넛","케이크"],u:["개","봉","팩"]},
-  {k:["라면","과자","국수","파스타","스파게티","시리얼","젤리","초콜릿","견과","아몬드","버섯","콩나물","숙주"],u:["봉","개","박스"]},
-  {k:["치즈"],u:["장","개","팩"]},
+  {k:["빵","베이글","도넛","케이크","모카번","타르트","휘낭시에","마들렌","스콘","크루아상","고로케","브레드"],u:["개","봉","팩"]},
+  {k:["코코아","드립커피","커피믹스","티백","초코펜","마쉬멜로우","마시멜로","맛밤"],u:["개","봉","박스"]},
+  {k:["라면","과자","파스타","스파게티","시리얼","젤리","초콜릿","견과","아몬드","땅콩","버섯","콩나물","숙주"],u:["봉","개","박스"]},
+  {k:["치즈"],u:["개","장","팩"]},
   {k:["김"],exact:true,u:["봉","장","팩"]},
   {k:["조미김","김자반","도시락김"],u:["봉","팩"]},
   {k:["김밥","소세지"],u:["줄","개"]},
-  {k:["아이스크림","얼음"],u:["개","통","봉"]},
-  {k:["양파","감자","고구마","사과","귤","오렌지","레몬","토마토","오이","당근","호박","가지","파프리카","피망","무","복숭아","감","키위","바나나","아보카도","망고"],u:["개","봉","kg","박스"]},
+  {k:["아이스크림","얼음","라라스윗"],u:["개","통","봉"]},
+  {k:["양파","감자","고구마","사과","귤","오렌지","레몬","토마토","오이","당근","호박","가지","파프리카","피망","고추","무","복숭아","감","홍시","키위","바나나","아보카도","망고"],u:["개","봉","kg","박스"]},
   {k:["배"],exact:true,u:["개","박스"]},
   {k:["딸기","포도","블루베리","체리","방울토마토"],u:["팩","박스","g"]}
 ];
@@ -405,7 +423,7 @@ function suggestUnits(name,cat){
   if(n){
     for(var i=0;i<UNIT_RULES.length;i++){
       var r=UNIT_RULES[i];
-      var hit=r.exact?r.k.indexOf(n)>=0:r.k.some(function(x){return n.indexOf(x)>=0;});
+      var hit=r.exact?r.k.indexOf(n)>=0:r.k.some(function(x){return r.end?n.slice(-x.length)===x:n.indexOf(x)>=0;});
       if(hit) return r.u;
     }
   }
@@ -478,7 +496,7 @@ function toast(msg,actLabel,actFn){
 function clean(doc,id){
   var d=doc||{};
   return {id:id,name:String(d.name||"이름 없음"),qty:Number(d.qty)||0,unit:String(d.unit||"개"),
-    cat:String(d.cat||"etc"),exp:parseYmd(d.exp)?d.exp:"",note:String(d.note||""),example:!!d.example,createdAt:Number(d.createdAt)||0};
+    cat:String(d.cat||"etc"),exp:parseYmd(d.exp)?d.exp:"",note:String(d.note||""),unopened:d.unopened===true,example:!!d.example,createdAt:Number(d.createdAt)||0};
 }
 function curQty(it){return pendingQty[it.id]!=null?pendingQty[it.id]:it.qty;}
 
@@ -524,7 +542,7 @@ function tabsFade(){
 function render(){
   if(tab!=="all"&&!catName(tab))tab="all";
   var doneN=items.filter(function(i){return curQty(i)<=0;}).length;
-  var base=query?items.filter(function(i){return (i.name+" "+i.note).toLowerCase().replace(/\s/g,"").indexOf(query)>=0;})
+  var base=query?items.filter(function(i){return (i.name+" "+i.note+(i.unopened?" 미개봉":"")).toLowerCase().replace(/\s/g,"").indexOf(query)>=0;})
                :items.filter(function(i){return (curQty(i)<=0)===showDone;});
   $("doneBtn").disabled=!!query;
   renderTabs(base);
@@ -561,6 +579,7 @@ function render(){
     }
     if(tab==="all") meta.appendChild(el("span","cat",catName(catOf(it))));
     if(query&&q<=0) meta.appendChild(el("span","cat","다 먹음"));
+    if(it.unopened) meta.appendChild(el("span","cat unopened","미개봉"));
     if(it.example) meta.appendChild(el("span","cat","예시"));
     main.appendChild(meta);
     if(it.note) main.appendChild(el("span","meta note",it.note));
@@ -792,6 +811,7 @@ function openSheet(it){
   $("fQty").value=it?fmtQty(curQty(it)):"1";
   closeCal();setExp(it?it.exp:"");
   $("fNote").value=it?it.note:"";
+  $("fUnopened").checked=!!(it&&it.unopened);
   var cat=it?catOf(it):(tab==="all"?cats[0].id:tab);
   buildCatSeg();
   $("cat-"+cat).checked=true;
@@ -892,7 +912,7 @@ function initForm(){
     var exp=getExp();
     if(exp===null){$("fErr").textContent="유통기한은 20261225처럼 숫자 8자리로 입력해 주세요.";$("fExp").focus();return;}
     if(mode==="loading"){$("fErr").textContent="아직 목록을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.";return;}
-    var data={name:name,qty:Math.round(qty*100)/100,unit:unit,cat:selectedCat(),exp:exp,note:$("fNote").value.trim()};
+    var data={name:name,qty:Math.round(qty*100)/100,unit:unit,cat:selectedCat(),exp:exp,note:$("fNote").value.trim(),unopened:$("fUnopened").checked};
     var id=editingId;closeSheet();
     if(id){
       clearTimeout(qtyTimers[id]);delete pendingQty[id];
@@ -1003,10 +1023,10 @@ function tableText(){
     return a.name.localeCompare(b.name,"ko");
   });
   function cell(v){return String(v).replace(/[\t\r\n]+/g," ").trim();}
-  var lines=[["분류","이름","수량","단위","유통기한","남은 기간","비고"].join("\t")];
+  var lines=[["분류","이름","수량","단위","유통기한","남은 기간","미개봉","비고"].join("\t")];
   rows.forEach(function(it){
     var st=expStatus(it.exp);
-    lines.push([catName(catOf(it)),it.name,fmtQty(curQty(it)),it.unit,it.exp,st.s==="none"?"":st.label,it.note].map(cell).join("\t"));
+    lines.push([catName(catOf(it)),it.name,fmtQty(curQty(it)),it.unit,it.exp,st.s==="none"?"":st.label,it.unopened?"미개봉":"",it.note].map(cell).join("\t"));
   });
   return {n:rows.length,text:lines.join("\n")};
 }
