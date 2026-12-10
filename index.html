@@ -527,9 +527,12 @@ function toast(msg,actLabel,actFn){
 function clean(doc,id){
   var d=doc||{};
   return {id:id,name:String(d.name||"이름 없음"),qty:Number(d.qty)||0,unit:String(d.unit||"개"),
-    cat:String(d.cat||"etc"),exp:parseYmd(d.exp)?d.exp:"",note:String(d.note||""),unopened:d.unopened===true,example:!!d.example,createdAt:Number(d.createdAt)||0};
+    cat:String(d.cat||"etc"),exp:parseYmd(d.exp)?d.exp:"",note:String(d.note||""),unopened:d.unopened===true,doneAt:parseYmd(d.doneAt)?d.doneAt:"",example:!!d.example,createdAt:Number(d.createdAt)||0};
 }
 function curQty(it){return pendingQty[it.id]!=null?pendingQty[it.id]:it.qty;}
+// 다 먹은 날(doneAt): 개수가 0이 되는 날을 적고, 다시 채우면 지운다
+function qtyData(it,v){return {qty:v,doneAt:v>0?"":((it&&it.doneAt)||ymd(today()))};}
+function doneDate(it){return it.doneAt||(pendingQty[it.id]!=null?ymd(today()):"");}
 
 /* ---------- 그리기 ---------- */
 // 따로 관리하는 분류(sep)는 전체 탭에 넣지 않는다. 검색할 때는 모두 찾는다
@@ -587,7 +590,7 @@ function render(){
   $("doneBtn").setAttribute("aria-pressed",showDone?"true":"false");
   var shown=base.filter(function(i){return inTab(i,tab);});
   var cnt={over:0,m1:0,m3:0};
-  shown.forEach(function(i){var s=expStatus(i.exp).s;if(cnt[s]!=null)cnt[s]++;});
+  shown.forEach(function(i){if(curQty(i)<=0)return;var s=expStatus(i.exp).s;if(cnt[s]!=null)cnt[s]++;});
   var lg=$("legend");lg.textContent="";
   [["over","Expired"],["m1","Hurry"],["m3","Soon"]].forEach(function(p){
     var s=el("span");s.appendChild(el("i","dot "+p[0]));s.appendChild(document.createTextNode(p[1]+" "));s.appendChild(el("b",null,String(cnt[p[0]])));lg.appendChild(s);
@@ -596,26 +599,31 @@ function render(){
     var byName=a.name.localeCompare(b.name,"ko");
     if(sortKey==="name") return byName;
     if(sortKey==="new") return (b.createdAt-a.createdAt)||byName;
+    if(showDone&&!query){                        // 다 먹은 것 보기: 최근에 클리어한 것부터, 날짜 없는 것은 맨 아래
+      var da=doneDate(a),db=doneDate(b);
+      if(da!==db) return !da?1:!db?-1:(da>db?-1:1);
+      return byName;
+    }
     if(!a.exp!==!b.exp) return a.exp?-1:1;      // 기한 없는 것은 맨 아래
     if(a.exp!==b.exp) return a.exp<b.exp?-1:1;
     return byName;
   });
   var list=$("list");list.textContent="";
   shown.forEach(function(it){
-    var st=expStatus(it.exp),q=curQty(it);
+    var q=curQty(it),st=q<=0?{s:"done"}:expStatus(it.exp);   // 다 먹은 것은 유통기한 대신 클리어한 날을 보여 준다
     var li=el("li","item"+(st.s==="over"||st.s==="m1"||st.s==="m3"?" "+st.s:"")+(st.days===0?" dday":""));
     li.appendChild(el("span","stripe"));
     var main=el("button","main");main.type="button";main.setAttribute("aria-label",it.name+" 수정");
     main.appendChild(el("span","name",it.name));
     var meta=el("span","meta");
-    if(st.s==="none") meta.appendChild(el("span",null,"기한 없음"));
+    if(st.s==="done"){var dd=doneDate(it);meta.appendChild(el("span",null,dd?dd.replace(/-/g,".")+" 클리어":"클리어"));}
+    else if(st.s==="none") meta.appendChild(el("span",null,"기한 없음"));
     else{
       if(st.s==="ok") meta.appendChild(el("span",null,st.label));
       else meta.appendChild(el("span","pill "+st.s+(st.days===0?" dday":""),st.label));
       meta.appendChild(el("span",null,st.date));
     }
     if(tab==="all") meta.appendChild(el("span","cat",catName(catOf(it))));
-    if(query&&q<=0) meta.appendChild(el("span","cat","다 먹음"));
     if(it.unopened) meta.appendChild(el("span","cat unopened","미개봉"));
     if(it.example) meta.appendChild(el("span","cat","예시"));
     main.appendChild(meta);
@@ -673,7 +681,7 @@ function bump(it,dir){
   clearTimeout(qtyTimers[it.id]);
   qtyTimers[it.id]=setTimeout(function(){
     var v=pendingQty[it.id];
-    write(it.id,function(){return store.update(it.id,{qty:v});}).then(function(){
+    write(it.id,function(){return store.update(it.id,qtyData(it,v));}).then(function(){
       if(pendingQty[it.id]===v){delete pendingQty[it.id];render();}
     });
   },600);
@@ -698,7 +706,7 @@ window.addEventListener("blur",stopHold);
 function commitQty(it,v){
   clearTimeout(qtyTimers[it.id]);
   pendingQty[it.id]=v;render();
-  write(it.id,function(){return store.update(it.id,{qty:v});}).then(function(){
+  write(it.id,function(){return store.update(it.id,qtyData(it,v));}).then(function(){
     if(pendingQty[it.id]===v){delete pendingQty[it.id];render();}
   });
 }
@@ -951,6 +959,7 @@ function initForm(){
     if(mode==="loading"){$("fErr").textContent="아직 목록을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.";return;}
     var data={name:name,qty:Math.round(qty*100)/100,unit:unit,cat:selectedCat(),exp:exp,note:$("fNote").value.trim(),unopened:$("fUnopened").checked};
     var id=editingId;closeSheet();
+    data.doneAt=qtyData(id?items.filter(function(i){return i.id===id;})[0]:null,data.qty).doneAt;
     if(id){
       clearTimeout(qtyTimers[id]);delete pendingQty[id];
       data.example=false;
