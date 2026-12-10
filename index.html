@@ -640,7 +640,9 @@ function render(){
     plus.addEventListener("pointerdown",function(){startHold(it,1);});
     minus.addEventListener("contextmenu",function(e){e.preventDefault();});
     plus.addEventListener("contextmenu",function(e){e.preventDefault();});
-    qb.appendChild(minus);qb.appendChild(out);qb.appendChild(plus);
+    if(q>0){qb.appendChild(minus);qb.appendChild(out);}   // 다 먹은 것은 0개 표시 없이 + 만 둔다
+    else plus.setAttribute("aria-label",it.name+" 다시 채우기");
+    qb.appendChild(plus);
     li.appendChild(qb);list.appendChild(li);
     if(q>0) swipeable(li,it);
   });
